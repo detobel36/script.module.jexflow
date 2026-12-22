@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="script.module.jexflow"
+       name="Jexflow"
+       version="0.1.0"
+       provider-name="Jexflow">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0" />
+  </requires>
+  <extension point="xbmc.python.module" library="lib" />
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Jexflow web scraping engine for Kodi add-ons</summary>
+    <summary lang="fr_FR">Moteur de scraping web Jexflow pour les extensions Kodi</summary>
+    <description lang="en_GB">Provides Jexflow and its Python dependencies to other Kodi add-ons.</description>
+    <description lang="fr_FR">Fournit Jexflow et ses dépendances Python aux autres extensions Kodi.</description>
+    <platform>all</platform>
+    <license>CC BY-NC-SA 4.0</license>
+  </extension>
+</addon>
