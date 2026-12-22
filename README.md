@@ -1,8 +1,14 @@
 # Jexflow for Kodi
 
 `script.module.jexflow` is a Kodi module add-on that exposes the Jexflow Python
-library for use by other Kodi add-ons. The distribution ZIP includes Jexflow
-and its portable Python dependencies.
+library for use by other Kodi add-ons. The build downloads the pinned Jexflow
+release from [its source repository](https://github.com/detobel36/Jexflow), then
+bundles it with its portable Python dependencies. Jexflow's source code is not
+duplicated in this repository.
+
+The Jexflow release tag is pinned in `jexflow-version.txt`. The Kodi add-on
+version in `addon.xml` is separate: increment it when publishing a new add-on
+ZIP, including when updating the pinned Jexflow release.
 
 ## Compatibility
 
@@ -46,9 +52,10 @@ python build.py
 ```
 
 The resulting `dist/script.module.jexflow-0.1.0.zip` can be installed in Kodi
-using the steps above. The build script downloads and bundles the dependencies
-listed in `requirements-bundle.txt`; pip does not need to be installed in
-Kodi.
+using the steps above. The build script downloads the pinned Jexflow wheel from
+GitHub and bundles the dependencies listed in `requirements-bundle.txt`; pip
+does not need to be installed in Kodi. A network connection is required when
+building.
 
 ## Use from another Kodi add-on
 
