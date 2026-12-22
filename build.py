@@ -3,10 +3,15 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.error
+import urllib.request
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
@@ -15,12 +20,85 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parent
 ADDON_ID = "script.module.jexflow"
 VERSION = "0.1.0"
+JEXFLOW_VERSION_FILE = ROOT / "jexflow-version.txt"
+JEXFLOW_RELEASE_API = (
+    "https://api.github.com/repos/detobel36/Jexflow/releases/tags/v{version}"
+)
 BUILD_DIR = ROOT / "build" / ADDON_ID
 DIST_DIR = ROOT / "dist"
 
 
+def download_jexflow_wheel(destination: Path) -> Path:
+    """Download the pinned Jexflow wheel from its GitHub release."""
+    version = JEXFLOW_VERSION_FILE.read_text(encoding="utf-8").strip()
+    if not version:
+        raise SystemExit(f"{JEXFLOW_VERSION_FILE} must contain a Jexflow release version.")
+
+    request = urllib.request.Request(
+        JEXFLOW_RELEASE_API.format(version=version),
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": f"{ADDON_ID}-build",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            release = json.load(response)
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise SystemExit(f"Could not fetch Jexflow release v{version}: {error}") from error
+
+    if release.get("tag_name") != f"v{version}":
+        raise SystemExit(
+            f"Expected Jexflow release v{version}, got {release.get('tag_name')!r}."
+        )
+
+    wheels = [
+        asset
+        for asset in release.get("assets", [])
+        if asset.get("name", "").startswith("jexflow-")
+        and asset.get("name", "").endswith("-py3-none-any.whl")
+    ]
+    if len(wheels) != 1:
+        raise SystemExit(
+            f"Expected one pure-Python Jexflow wheel in release v{version}; "
+            f"found {len(wheels)}."
+        )
+
+    asset = wheels[0]
+    if Path(asset["name"]).name != asset["name"]:
+        raise SystemExit("Jexflow release contains an invalid wheel filename.")
+    try:
+        wheel_request = urllib.request.Request(
+            asset["browser_download_url"],
+            headers={"User-Agent": f"{ADDON_ID}-build"},
+        )
+        with urllib.request.urlopen(wheel_request, timeout=60) as response:
+            wheel_bytes = response.read()
+    except (KeyError, urllib.error.URLError, TimeoutError) as error:
+        raise SystemExit(
+            f"Could not download {asset.get('name', 'Jexflow wheel')}: {error}"
+        ) from error
+
+    expected_digest = asset.get("digest")
+    if not expected_digest or not expected_digest.startswith("sha256:"):
+        raise SystemExit(f"Jexflow release does not provide a SHA-256 digest for {asset['name']}.")
+    actual_digest = hashlib.sha256(wheel_bytes).hexdigest()
+    if actual_digest != expected_digest[len("sha256:"):]:
+        raise SystemExit(f"SHA-256 verification failed for {asset['name']}.")
+
+    wheel_path = destination / asset["name"]
+    wheel_path.write_bytes(wheel_bytes)
+    try:
+        with zipfile.ZipFile(wheel_path) as wheel:
+            if "jexflow/__init__.py" not in wheel.namelist():
+                raise SystemExit(f"{asset['name']} does not contain the Jexflow package.")
+    except zipfile.BadZipFile as error:
+        raise SystemExit(f"Downloaded Jexflow wheel is invalid: {error}") from error
+    return wheel_path
+
+
 def main() -> None:
-    """Build the addon ZIP using Python 3.8 or newer."""
+    """Build the addon ZIP using the pinned Jexflow release and Python dependencies."""
     if sys.version_info < (3, 8):
         raise SystemExit(
             "Build with Python 3.8 or newer; "
@@ -37,13 +115,26 @@ def main() -> None:
     lib_dir = BUILD_DIR / "lib"
     lib_dir.mkdir(parents=True)
 
-    shutil.copytree(
-        ROOT / "jexflow",
-        lib_dir / "jexflow",
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
-    )
     for filename in ("addon.xml", "README.md", "LICENSE.md"):
         shutil.copy2(ROOT / filename, BUILD_DIR / filename)
+
+    with tempfile.TemporaryDirectory(prefix="jexflow-wheel-") as temporary_directory:
+        wheel_path = download_jexflow_wheel(Path(temporary_directory))
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "--no-cache-dir",
+                "--no-deps",
+                "--target",
+                str(lib_dir),
+                str(wheel_path),
+            ],
+            check=True,
+        )
 
     environment = os.environ.copy()
     # pyrsistent's pure-Python implementation keeps the ZIP portable.

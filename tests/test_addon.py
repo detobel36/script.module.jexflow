@@ -4,9 +4,6 @@ from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
 
-import jexflow
-
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -29,5 +26,6 @@ def test_runtime_dependencies_are_bundled_and_do_not_include_lxml() -> None:
     assert "lxml" not in requirements
 
 
-def test_jexflow_is_importable() -> None:
-    assert jexflow.Scraper
+def test_jexflow_release_is_pinned_separately_from_addon_version() -> None:
+    assert (ROOT / "jexflow-version.txt").read_text().strip()
+    assert not (ROOT / "jexflow").exists()
