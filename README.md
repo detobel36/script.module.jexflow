@@ -6,9 +6,10 @@ release from [its source repository](https://github.com/detobel36/Jexflow), then
 bundles it with its portable Python dependencies. Jexflow's source code is not
 duplicated in this repository.
 
-The Jexflow release tag is pinned in `jexflow-version.txt`. The Kodi add-on
-version in `addon.xml` is separate: increment it when publishing a new add-on
-ZIP, including when updating the pinned Jexflow release.
+The Jexflow release tag is pinned in `jexflow-version.txt`. For a GitHub
+release, the Kodi add-on version and ZIP filename are taken from the release
+tag (`vX.Y.Z` becomes `X.Y.Z`) and applied to the packaged `addon.xml`.
+`addon.xml`'s checked-in version is used only for local builds.
 
 ## Compatibility
 
@@ -22,7 +23,7 @@ ZIP, including when updating the pinned Jexflow release.
 
 ## Install in Kodi
 
-1. Download `script.module.jexflow-0.1.0.zip` from the project's GitHub
+1. Download `script.module.jexflow-<version>.zip` from the project's GitHub
    release. Do not unzip it. If Kodi is on another device, copy the ZIP to a
    location that device can access, such as a USB drive or network share.
 2. In Kodi, open **Settings** (the gear icon) → **System** → **Add-ons** and
@@ -51,8 +52,9 @@ python -m pip install --upgrade "pip<25"
 python build.py
 ```
 
-The resulting `dist/script.module.jexflow-0.1.0.zip` can be installed in Kodi
-using the steps above. The build script downloads the pinned Jexflow wheel from
+The resulting `dist/script.module.jexflow-<version>.zip` (where `<version>` is
+the version in `addon.xml`) can be installed in Kodi using the steps above. The
+build script downloads the pinned Jexflow wheel from
 GitHub and bundles the dependencies listed in `requirements-bundle.txt`; pip
 does not need to be installed in Kodi. A network connection is required when
 building.
@@ -64,7 +66,7 @@ Declare this module as a dependency in the add-on's `addon.xml`:
 ```xml
 <requires>
   <import addon="xbmc.python" version="3.0.0" />
-  <import addon="script.module.jexflow" version="0.1.0" />
+  <import addon="script.module.jexflow" version="0.0.3" />
 </requires>
 ```
 

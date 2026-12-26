@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,13 +20,30 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parent
 ADDON_ID = "script.module.jexflow"
-VERSION = "0.1.0"
 JEXFLOW_VERSION_FILE = ROOT / "jexflow-version.txt"
 JEXFLOW_RELEASE_API = (
     "https://api.github.com/repos/detobel36/Jexflow/releases/tags/v{version}"
 )
 BUILD_DIR = ROOT / "build" / ADDON_ID
 DIST_DIR = ROOT / "dist"
+RELEASE_TAG_PATTERN = re.compile(r"v(?P<version>\d+\.\d+\.\d+)")
+
+
+def addon_version(addon: ElementTree.Element) -> str:
+    """Use a release tag version in CI, or addon.xml's version for local builds."""
+    release_tag = os.environ.get("GITHUB_REF_NAME")
+    if release_tag is not None:
+        match = RELEASE_TAG_PATTERN.fullmatch(release_tag)
+        if not match:
+            raise SystemExit(
+                f"Release tag must use the format v<major>.<minor>.<patch>; got {release_tag!r}."
+            )
+        return match.group("version")
+
+    version = addon.attrib.get("version")
+    if not version:
+        raise SystemExit(f"{ROOT / 'addon.xml'} must declare an add-on version.")
+    return version
 
 
 def download_jexflow_wheel(destination: Path) -> Path:
@@ -107,16 +125,21 @@ def main() -> None:
 
     addon_xml = ROOT / "addon.xml"
     addon = ElementTree.parse(addon_xml).getroot()
-    if addon.attrib.get("id") != ADDON_ID or addon.attrib.get("version") != VERSION:
-        raise SystemExit(f"{addon_xml} must declare {ADDON_ID} version {VERSION}.")
+    if addon.attrib.get("id") != ADDON_ID:
+        raise SystemExit(f"{addon_xml} must declare add-on id {ADDON_ID}.")
+    version = addon_version(addon)
+    addon.set("version", version)
 
     if BUILD_DIR.exists():
         shutil.rmtree(BUILD_DIR)
     lib_dir = BUILD_DIR / "lib"
     lib_dir.mkdir(parents=True)
 
-    for filename in ("addon.xml", "README.md", "LICENSE.md"):
+    for filename in ("README.md", "LICENSE.md"):
         shutil.copy2(ROOT / filename, BUILD_DIR / filename)
+    ElementTree.ElementTree(addon).write(
+        BUILD_DIR / "addon.xml", encoding="UTF-8", xml_declaration=True
+    )
 
     with tempfile.TemporaryDirectory(prefix="jexflow-wheel-") as temporary_directory:
         wheel_path = download_jexflow_wheel(Path(temporary_directory))
@@ -167,7 +190,7 @@ def main() -> None:
         raise SystemExit(f"The portable Kodi ZIP cannot contain native extensions: {names}")
 
     DIST_DIR.mkdir(exist_ok=True)
-    archive_path = DIST_DIR / f"{ADDON_ID}-{VERSION}.zip"
+    archive_path = DIST_DIR / f"{ADDON_ID}-{version}.zip"
     if archive_path.exists():
         archive_path.unlink()
     with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
