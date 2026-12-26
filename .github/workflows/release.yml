@@ -10,6 +10,7 @@ permissions:
 jobs:
   build:
     name: Build Kodi addon
+    if: github.event.release.tag_name != '' && startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-22.04
     steps:
       - name: Check out repository

@@ -30,6 +30,3 @@ jobs:
 
       - name: Run tests
         run: python -m pytest
-
-      - name: Build Kodi ZIP
-        run: python build.py
